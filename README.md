@@ -1,6 +1,6 @@
 # Trade Time Converter
 
-Convert the time on a contact's trade screenshot into your own time zone. It handles daylight saving time automatically, shows which market session the trade fell in (pre-market, regular, after-hours), and lets you save contacts with their time zones so you can pick a contact and go.
+Convert the time on a contact's trade screenshot into your own time zone. It handles daylight saving time automatically, shows which market session the trade fell in for US stocks, futures, forex, crypto and major world exchanges (holidays and half days included), understands MT4/MT5 and TradingView chart clocks, and lets you save contacts with their time zones so you can pick a contact and go.
 
 ## 👉 Open the app
 
@@ -47,6 +47,17 @@ You can use it right in your browser, or install it so it gets its own icon on y
 1. Pick a saved contact (or choose their time zone).
 2. Enter the date and time shown on their screenshot.
 3. The big time is when that trade happened in **your** time zone.
+4. Under **Market**, pick what they were trading to see which session it fell in.
+
+**Markets:** US Stocks (NYSE / Nasdaq), US Futures (CME Globex), Toronto (TSX), London (LSE), Frankfurt (Xetra), Hong Kong (HKEX), Tokyo (TSE), Sydney (ASX), Forex and Crypto. Each exchange's holidays, half days and early closes are built in.
+
+**US 23-hour trading:** starting Sunday, December 6, 2026 at 9 PM ET, Nasdaq, NYSE Arca and Cboe EDGX add a night session from 9 PM to 4 AM ET, with a daily pause from 8 to 9 PM ET. Night trades made before midnight count toward the next day's trade date, and the app shows which trade date that is. Times before the launch still show the old session labels.
+
+**Trading platform time:** in the time zone list, under *Trading platform time*:
+- **MT4/MT5 server – GMT+2/+3 (New York close):** the usual forex broker clock, where midnight on the server is 5 PM in New York. Fixed GMT+2 and GMT+3 versions are there for brokers that don't change with daylight saving.
+- **TradingView – Exchange time:** for charts set to "Exchange" (bottom right of the chart). It follows the market you pick, for example Chicago time for CME futures.
+
+**12h / 24h:** the switch at the top changes every time shown in the app.
 
 **Saving contacts:** click **Manage contacts**, type a name, pick their time zone, and click **Add**.
 

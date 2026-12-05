@@ -125,11 +125,24 @@
   .dialog .tip{margin-top:12px;font-size:13px;color:var(--muted);background:var(--panel2);border-radius:8px;padding:10px 12px}
   .dialog section + section{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
   .divider{border-top:1px solid var(--line);margin:16px 0}
+  .hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .seg{display:inline-flex;flex:none;border:1px solid rgba(255,255,255,.55);border-radius:9px;overflow:hidden;margin-top:2px}
+  .seg button{border:none;border-radius:0;background:transparent;color:#fff;padding:6px 11px;font-size:13px;font-weight:600}
+  .seg button:hover{background:rgba(255,255,255,.18);border:none}
+  .seg button.on{background:#fff;color:var(--accent-dark)}
+  .mrow{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .mrow select{max-width:360px}
+  .dialog code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;background:var(--panel2);padding:1px 5px;border-radius:5px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Trade Time Converter</h1>
+  <div class="hdr">
+    <h1>Trade Time Converter</h1>
+    <div class="seg" id="clockSeg" role="group" aria-label="Clock format">
+      <button data-h="12" aria-pressed="true">12h</button><button data-h="24" aria-pressed="false">24h</button>
+    </div>
+  </div>
   <p class="sub">Enter the time shown on your contact's screenshot, pick their time zone, and see when that trade happened for you.</p>
 
   <div class="card">
@@ -193,6 +206,11 @@
     <div class="date" id="outDate"></div>
     <div class="zone" id="outZone"></div>
     <div class="pills" id="pills"></div>
+    <div class="mrow">
+      <span class="label">Market</span>
+      <select id="market" aria-label="Market for the session check"></select>
+      <div class="pills" id="mpills"></div>
+    </div>
     <div class="btns">
       <button id="copyBtn">Copy result</button>
     </div>
@@ -222,8 +240,16 @@
         <ol>
           <li>Pick a saved contact, or choose their time zone under <b>Contact's time zone</b>.</li>
           <li>Enter the date and time shown on their screenshot.</li>
-          <li>The big time is when that trade happened in <b>your</b> time zone, along with the market session it fell in.</li>
+          <li>The big time is when that trade happened in <b>your</b> time zone. Under <b>Market</b>, pick what they were trading to see which session it fell in.</li>
         </ol>
+        <div class="tip"><b>Markets:</b> US stocks, US futures (CME), Toronto, London, Frankfurt, Hong Kong, Tokyo, Sydney, forex and crypto. Holidays, half days and early closes are built in, so a trade on Christmas Eve shows the shortened session and a holiday shows as closed.<br><br>
+          <b>US 23-hour trading:</b> from Sunday, Dec 6, 2026 at 9 PM ET, Nasdaq, NYSE Arca and Cboe EDGX add a <b>night session from 9 PM to 4 AM ET</b>, with a daily pause from 8 to 9 PM. Night trades made before midnight count toward the next day's trade date, and the app shows which trade date that is.<br><br>
+          <b>Trading platform time:</b> some screenshots don't show the person's own clock. In the time zone list, under <b>Trading platform time</b>:
+          <ul style="margin:6px 0 0;padding-left:18px">
+            <li><b>MT4/MT5 server – GMT+2/+3</b> is the usual forex broker clock, where the daily candle closes at 5 PM New York (midnight on the server). Some brokers use a fixed GMT+2 or GMT+3 instead, so those are there too.</li>
+            <li><b>TradingView – Exchange time</b> is for charts set to "Exchange" (shown at the bottom right of the chart). It follows the market you pick, for example Chicago time for CME futures. For forex charts the exchange time depends on the data feed, so check that setting on their chart.</li>
+          </ul><br>
+          <b>12h / 24h:</b> the switch at the top changes every time shown in the app. Your device decides how the time box you type into looks.</div>
         <div class="tip"><b>Saving contacts:</b> click <b>Manage contacts</b>, type a name, pick their time zone, and click <b>Add</b>. Picking a contact only changes the contact's time zone, never yours.<br><br>
           <b>Defaults:</b> use <b>Set as default</b> and <b>Set as my default</b> to choose which time zones the app opens with.<br><br>
           <b>Other zones:</b> click <b>Edit zones</b> under "Same moment in other zones" to change the time zones of the last six cards (the first two always follow the contact and you). Click <b>Set as default</b> there to keep your picks, or <b>Reset</b> to go back to the standard list.<br><br>
@@ -306,7 +332,17 @@
   const DEFAULT_OTHERS = ["America/Chicago","America/Denver","UTC","Europe/London","Asia/Hong_Kong","Asia/Tokyo"];
   const SHORT = {"America/New_York":"Eastern","America/Chicago":"Central","America/Denver":"Mountain",
     "America/Los_Angeles":"Pacific","UTC":"UTC","Europe/London":"London","America/Phoenix":"Arizona",
-    "Asia/Hong_Kong":"Hong Kong","Asia/Tokyo":"Tokyo"};
+    "Asia/Hong_Kong":"Hong Kong","Asia/Tokyo":"Tokyo",
+    "mt:ny7":"MT server","Etc/GMT-2":"MT GMT+2","Etc/GMT-3":"MT GMT+3","tv:exchange":"TV exchange"};
+  // Trading-platform clocks. "mt:ny7" = New York time + 7 hrs (GMT+2 in winter, GMT+3 in summer),
+  // the common MT4/MT5 broker setup where the daily candle closes at 5 PM New York.
+  // "tv:exchange" = TradingView's "Exchange" chart time, which follows the market picked below.
+  const PLATFORM = [
+    ["mt:ny7","MT4/MT5 server – GMT+2/+3 (New York close)"],
+    ["Etc/GMT-2","MT4/MT5 server – fixed GMT+2"],
+    ["Etc/GMT-3","MT4/MT5 server – fixed GMT+3"],
+    ["tv:exchange",""]
+  ];
 
   let allZones = [];
   try { allZones = Intl.supportedValuesOf("timeZone"); } catch(e) {}
@@ -315,6 +351,9 @@
     const g1 = document.createElement("optgroup"); g1.label = "Common";
     COMMON.forEach(([z,l]) => g1.append(new Option(l, z)));
     sel.append(g1);
+    const gp = document.createElement("optgroup"); gp.label = "Trading platform time";
+    PLATFORM.forEach(([z]) => gp.append(new Option(labelFor(z), z)));
+    sel.append(gp);
     if (allZones.length){
       const g2 = document.createElement("optgroup"); g2.label = "All time zones";
       allZones.forEach(z => g2.append(new Option(z.replace(/_/g," "), z)));
@@ -325,12 +364,19 @@
   }
 
   // ---- time zone math ----
+  // Turns platform pseudo-zones into a real zone plus a fixed shift.
+  function resolveZone(zone){
+    if (zone === "mt:ny7") return {iana:"America/New_York", shift:7*3600000};
+    if (zone === "tv:exchange") return {iana:MARKETS[market].tv, shift:0};
+    return {iana:zone, shift:0};
+  }
   const fmtCache = {};
   function partsIn(ms, zone){
-    if (!fmtCache[zone]) fmtCache[zone] = new Intl.DateTimeFormat("en-US",{timeZone:zone,hourCycle:"h23",
+    const r = resolveZone(zone), z = r.iana;
+    if (!fmtCache[z]) fmtCache[z] = new Intl.DateTimeFormat("en-US",{timeZone:z,hourCycle:"h23",
       year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",weekday:"short"});
     const o = {};
-    fmtCache[zone].formatToParts(new Date(ms)).forEach(p => o[p.type] = p.value);
+    fmtCache[z].formatToParts(new Date(ms + r.shift)).forEach(p => o[p.type] = p.value);
     return {y:+o.year, mo:+o.month, d:+o.day, h:+o.hour % 24, mi:+o.minute, s:+o.second, wd:o.weekday};
   }
   function offsetMs(ms, zone){
@@ -347,26 +393,292 @@
   }
   // Zones without daylight saving that the browser only labels as "GMT+n"
   const FIXED_ABBR = {"Asia/Hong_Kong":"HKT","Asia/Tokyo":"JST","Asia/Singapore":"SGT","Asia/Shanghai":"CST (China)","Asia/Kolkata":"IST"};
+  // Zones the browser labels "GMT+n" that have well-known names, keyed by UTC offset in hours
+  const OFFSET_ABBR = {"Europe/London":{0:"GMT",1:"BST"},"Europe/Berlin":{1:"CET",2:"CEST"},"Europe/Paris":{1:"CET",2:"CEST"},
+    "Australia/Sydney":{10:"AEST",11:"AEDT"}};
+  const gmtLabel = h => h === 0 ? "GMT" : `GMT${h > 0 ? "+" : "−"}${Math.abs(h)}`;
   function zoneAbbr(ms, zone){
-    if (FIXED_ABBR[zone]) return FIXED_ABBR[zone];
+    if (zone === "mt:ny7") return gmtLabel(offsetMs(ms, zone) / 3600000);
+    const z = resolveZone(zone).iana;
+    if (FIXED_ABBR[z]) return FIXED_ABBR[z];
+    if (OFFSET_ABBR[z]) { const a = OFFSET_ABBR[z][offsetMs(ms, z) / 3600000]; if (a) return a; }
     try{
-      const p = new Intl.DateTimeFormat("en-US",{timeZone:zone,timeZoneName:"short"}).formatToParts(new Date(ms));
-      return (p.find(x => x.type==="timeZoneName")||{}).value || zone;
-    }catch(e){ return zone; }
+      const p = new Intl.DateTimeFormat("en-US",{timeZone:z,timeZoneName:"short"}).formatToParts(new Date(ms));
+      return (p.find(x => x.type==="timeZoneName")||{}).value || z;
+    }catch(e){ return z; }
   }
   const pad = n => String(n).padStart(2,"0");
+  let h24 = false;   // 24-hour clock toggle (set from saved prefs below)
   function fmtTime(p, withSec){
+    const sec = withSec ? ":"+pad(p.s) : "";
+    if (h24) return `${pad(p.h)}:${pad(p.mi)}${sec}`;
     const h12 = ((p.h + 11) % 12) + 1, ap = p.h < 12 ? "AM" : "PM";
-    return `${h12}:${pad(p.mi)}${withSec ? ":"+pad(p.s) : ""} ${ap}`;
+    return `${h12}:${pad(p.mi)}${sec} ${ap}`;
   }
+  // minutes after midnight -> "9:30 AM" or "09:30"
+  const fmtHM = mins => fmtTime({h:Math.floor(mins/60) % 24, mi:mins % 60, s:0}, false);
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const fmtDate = p => `${p.wd}, ${MONTHS[p.mo-1]} ${p.d}, ${p.y}`;
-  const labelFor = z => (COMMON.find(c => c[0]===z)||[z, z.replace(/_/g," ")])[1];
+  function labelFor(z){
+    if (z === "tv:exchange") { const m = MARKETS[market]; return `TradingView – Exchange time · ${m.tvName} for ${m.name}`; }
+    return (COMMON.find(c => c[0]===z) || PLATFORM.find(c => c[0]===z) || [z, z.replace(/_/g," ")])[1];
+  }
+
+  // ---- market calendars ----
+  // Holidays are worked out from each exchange's published rules (or HKEX's official lists),
+  // so they keep working in future years. One-off closures announced at short notice
+  // (for example a national day of mourning) can't be predicted and are added by hand.
+  const ymd = (y,m,d) => `${y}-${pad(m)}-${pad(d)}`;
+  const dow = (y,m,d) => new Date(Date.UTC(y,m-1,d)).getUTCDay();           // 0 = Sunday
+  const isWknd = (y,m,d) => { const w = dow(y,m,d); return w === 0 || w === 6; };
+  const addDays = (y,m,d,n) => { const t = new Date(Date.UTC(y,m-1,d+n)); return [t.getUTCFullYear(), t.getUTCMonth()+1, t.getUTCDate()]; };
+  const nthDow = (y,m,wd,n) => 1 + ((wd - dow(y,m,1) + 7) % 7) + (n-1)*7;      // e.g. 3rd Monday
+  const lastDow = (y,m,wd) => { const last = new Date(Date.UTC(y,m,0)).getUTCDate(); return last - ((dow(y,m,last) - wd + 7) % 7); };
+  function easter(y){
+    const a=y%19, b=Math.floor(y/100), c=y%100, d=Math.floor(b/4), e=b%4, f=Math.floor((b+8)/25), g=Math.floor((b-f+1)/3),
+      h=(19*a+b-d-g+15)%30, i=Math.floor(c/4), k=c%4, l=(32+2*e+2*i-h-k)%7, m=Math.floor((a+11*h+22*l)/451);
+    return [y, Math.floor((h+l-7*m+114)/31), ((h+l-7*m+114)%31)+1];
+  }
+  const newCal = () => ({closed:new Map(), half:new Map(), note:new Map()});
+  const shut = (c, ymdArr, name) => c.closed.set(ymd(...ymdArr), name);
+  // UK/Canada/Australia style: a holiday on a weekend moves to the next free weekday
+  function shutSub(c, y,m,d, name){
+    let t = [y,m,d];
+    while (isWknd(...t) || c.closed.has(ymd(...t))) t = addDays(...t, 1);
+    c.closed.set(ymd(...t), name + (t[2] === d ? "" : " (observed)"));
+  }
+  function lastTradingDayOnOrBefore(c, y,m,d){
+    let t = [y,m,d];
+    while (isWknd(...t) || c.closed.has(ymd(...t))) t = addDays(...t, -1);
+    return t;
+  }
+  const goodFriday = y => { const e = easter(y); return addDays(...e, -2); };
+  const easterMonday = y => { const e = easter(y); return addDays(...e, 1); };
+
+  function usCal(y){   // NYSE / Nasdaq
+    const c = newCal();
+    const obs = (m,d,name) => { const w = dow(y,m,d); shut(c, w===6 ? addDays(y,m,d,-1) : w===0 ? addDays(y,m,d,1) : [y,m,d], name); };
+    const nyd = dow(y,1,1); if (nyd !== 6) shut(c, [y,1,nyd===0 ? 2 : 1], "New Year's Day");   // not moved back to Friday
+    shut(c, [y,1,nthDow(y,1,1,3)], "Martin Luther King Jr. Day");
+    shut(c, [y,2,nthDow(y,2,1,3)], "Presidents' Day");
+    shut(c, goodFriday(y), "Good Friday");
+    shut(c, [y,5,lastDow(y,5,1)], "Memorial Day");
+    if (y >= 2022) obs(6,19, "Juneteenth");
+    obs(7,4, "Independence Day");
+    shut(c, [y,9,nthDow(y,9,1,1)], "Labor Day");
+    const tg = nthDow(y,11,4,4); shut(c, [y,11,tg], "Thanksgiving");
+    obs(12,25, "Christmas Day");
+    if (y === 2025) shut(c, [2025,1,9], "National Day of Mourning for President Carter");
+    // 1:00 PM ET early closes (late sessions end at 5:00 PM)
+    const w4 = dow(y,7,4); if (w4 >= 2 && w4 <= 5) c.half.set(ymd(y,7,3), {name:"day before Independence Day", close:780});
+    c.half.set(ymd(y,11,tg+1), {name:"day after Thanksgiving", close:780});
+    const w24 = dow(y,12,24); if (w24 >= 1 && w24 <= 4) c.half.set(ymd(y,12,24), {name:"Christmas Eve", close:780});
+    return c;
+  }
+  function ukCal(y){   // London Stock Exchange (England & Wales bank holidays)
+    const c = newCal();
+    shutSub(c, y,1,1, "New Year's Day");
+    shut(c, goodFriday(y), "Good Friday"); shut(c, easterMonday(y), "Easter Monday");
+    shut(c, [y,5,nthDow(y,5,1,1)], "Early May bank holiday");
+    shut(c, [y,5,lastDow(y,5,1)], "Spring bank holiday");
+    shut(c, [y,8,lastDow(y,8,1)], "Summer bank holiday");
+    shutSub(c, y,12,25, "Christmas Day"); shutSub(c, y,12,26, "Boxing Day");
+    c.half.set(ymd(...lastTradingDayOnOrBefore(c, y,12,24)), {name:"Christmas half day", close:750});
+    c.half.set(ymd(...lastTradingDayOnOrBefore(c, y,12,31)), {name:"New Year's half day", close:750});
+    return c;
+  }
+  function deCal(y){   // Xetra / Börse Frankfurt
+    const c = newCal();
+    shut(c, [y,1,1], "New Year's Day"); shut(c, goodFriday(y), "Good Friday"); shut(c, easterMonday(y), "Easter Monday");
+    shut(c, [y,5,1], "Labour Day"); shut(c, [y,12,24], "Christmas Eve"); shut(c, [y,12,25], "Christmas Day");
+    shut(c, [y,12,26], "Boxing Day"); shut(c, [y,12,31], "New Year's Eve");
+    c.note.set(ymd(...lastTradingDayOnOrBefore(c, y,12,31)), "Last trading day of the year: Xetra often closes early. Check Deutsche Börse.");
+    return c;
+  }
+  // HKEX publishes its list each June (lunar holidays can't be worked out with a simple rule)
+  const HK = {
+    2025:{closed:{"01-01":"New Year's Day","01-29":"Lunar New Year","01-30":"Lunar New Year (2nd day)","01-31":"Lunar New Year (3rd day)",
+      "04-04":"Ching Ming Festival","04-18":"Good Friday","04-21":"Easter Monday","05-01":"Labour Day","05-05":"Buddha's Birthday",
+      "07-01":"HKSAR Establishment Day","10-01":"National Day","10-07":"Day after Mid-Autumn Festival","10-29":"Chung Yeung Festival",
+      "12-25":"Christmas Day","12-26":"First weekday after Christmas"},
+      half:{"01-28":"Lunar New Year's Eve","12-24":"Christmas Eve","12-31":"New Year's Eve"}},
+    2026:{closed:{"01-01":"New Year's Day","02-17":"Lunar New Year","02-18":"Lunar New Year (2nd day)","02-19":"Lunar New Year (3rd day)",
+      "04-03":"Good Friday","04-06":"Day after Ching Ming Festival","04-07":"Day after Easter Monday","05-01":"Labour Day",
+      "05-25":"Day after Buddha's Birthday","06-19":"Tuen Ng Festival","07-01":"HKSAR Establishment Day","10-01":"National Day",
+      "10-19":"Day after Chung Yeung Festival","12-25":"Christmas Day"},
+      half:{"02-16":"Lunar New Year's Eve","12-24":"Christmas Eve","12-31":"New Year's Eve"}},
+    2027:{closed:{"01-01":"New Year's Day","02-08":"Lunar New Year (3rd day)","02-09":"Lunar New Year (4th day)","03-26":"Good Friday",
+      "03-29":"Easter Monday","04-05":"Ching Ming Festival","05-13":"Buddha's Birthday","06-09":"Tuen Ng Festival",
+      "07-01":"HKSAR Establishment Day","09-16":"Day after Mid-Autumn Festival","10-01":"National Day","10-08":"Chung Yeung Festival",
+      "12-27":"First weekday after Christmas"},
+      half:{"02-05":"Lunar New Year's Eve","12-24":"Christmas Eve","12-31":"New Year's Eve"}}
+  };
+  function hkCal(y){
+    const c = newCal(), t = HK[y];
+    if (!t) { c.unknown = true; return c; }
+    Object.entries(t.closed).forEach(([k,n]) => c.closed.set(`${y}-${k}`, n));
+    Object.entries(t.half).forEach(([k,n]) => c.half.set(`${y}-${k}`, {name:n, close:720}));
+    return c;
+  }
+  function jpCal(y){   // Tokyo Stock Exchange (Japan's Act on National Holidays + Dec 31 to Jan 3)
+    const c = newCal(), k = y - 1980, q = Math.floor(k/4);
+    const base = [[1,1,"New Year's Day"],[1,nthDow(y,1,1,2),"Coming of Age Day"],[2,11,"National Foundation Day"],[2,23,"Emperor's Birthday"],
+      [3,Math.floor(20.8431 + 0.242194*k - q),"Vernal Equinox Day"],[4,29,"Showa Day"],[5,3,"Constitution Memorial Day"],[5,4,"Greenery Day"],
+      [5,5,"Children's Day"],[7,nthDow(y,7,1,3),"Marine Day"],[8,11,"Mountain Day"],[9,nthDow(y,9,1,3),"Respect for the Aged Day"],
+      [9,Math.floor(23.2488 + 0.242194*k - q),"Autumnal Equinox Day"],[10,nthDow(y,10,1,2),"Sports Day"],[11,3,"Culture Day"],[11,23,"Labor Thanksgiving Day"]];
+    const isBase = t => base.some(b => ymd(y,b[0],b[1]) === ymd(...t));
+    base.forEach(b => shut(c, [y,b[0],b[1]], b[2]));
+    base.forEach(b => {   // a day sandwiched between two holidays is also a holiday
+      const mid = addDays(y,b[0],b[1],1), after = addDays(y,b[0],b[1],2);
+      if (!isBase(mid) && isBase(after) && dow(...mid) !== 0) shut(c, mid, "National holiday (between two holidays)");
+    });
+    base.forEach(b => {   // a holiday on Sunday moves to the next non-holiday
+      if (dow(y,b[0],b[1]) !== 0) return;
+      let t = addDays(y,b[0],b[1],1);
+      while (c.closed.has(ymd(...t))) t = addDays(...t,1);
+      shut(c, t, b[2] + " (observed)");
+    });
+    shut(c, [y,1,2], "New Year market holiday"); shut(c, [y,1,3], "New Year market holiday"); shut(c, [y,12,31], "Year-end market holiday");
+    return c;
+  }
+  function auCal(y){   // ASX
+    const c = newCal();
+    shutSub(c, y,1,1, "New Year's Day"); shutSub(c, y,1,26, "Australia Day");
+    shut(c, goodFriday(y), "Good Friday"); shut(c, easterMonday(y), "Easter Monday");
+    if (!isWknd(y,4,25)) shut(c, [y,4,25], "ANZAC Day");      // ASX stays open on the substitute day
+    shut(c, [y,6,nthDow(y,6,1,2)], "King's Birthday");
+    shutSub(c, y,12,25, "Christmas Day"); shutSub(c, y,12,26, "Boxing Day");
+    c.half.set(ymd(...lastTradingDayOnOrBefore(c, y,12,24)), {name:"last trading day before Christmas", close:850});
+    c.half.set(ymd(...lastTradingDayOnOrBefore(c, y,12,31)), {name:"last trading day of the year", close:850});
+    return c;
+  }
+  function caCal(y){   // TSX
+    const c = newCal();
+    shutSub(c, y,1,1, "New Year's Day");
+    shut(c, [y,2,nthDow(y,2,1,3)], "Family Day");
+    shut(c, goodFriday(y), "Good Friday");
+    shut(c, [y,5,24 - ((dow(y,5,24) + 6) % 7)], "Victoria Day");   // Monday on or before May 24
+    shutSub(c, y,7,1, "Canada Day");
+    shut(c, [y,8,nthDow(y,8,1,1)], "Civic Holiday");
+    shut(c, [y,9,nthDow(y,9,1,1)], "Labour Day");
+    shut(c, [y,10,nthDow(y,10,1,2)], "Thanksgiving");
+    shutSub(c, y,12,25, "Christmas Day"); shutSub(c, y,12,26, "Boxing Day");
+    if (!isWknd(y,12,24) && !c.closed.has(ymd(y,12,24))) c.half.set(ymd(y,12,24), {name:"Christmas Eve", close:780});
+    return c;
+  }
+
+  // ---- markets ----
+  // phases(close) -> [startMin, endMin, label, style] in the exchange's local time
+  const MARKETS = {
+    us:{name:"US Stocks (NYSE / Nasdaq)", short:"US market", tv:"America/New_York", tvName:"New York", cal:usCal},
+    futures:{name:"US Futures (CME Globex)", short:"CME Globex", tv:"America/Chicago", tvName:"Chicago", cal:usCal},
+    forex:{name:"Forex", short:"Forex", tv:"UTC", tvName:"UTC"},
+    crypto:{name:"Crypto", short:"Crypto", tv:"UTC", tvName:"UTC"},
+    lse:{name:"London (LSE)", short:"LSE", zone:"Europe/London", tv:"Europe/London", tvName:"London", cal:ukCal, full:990,
+      phases:cl => [[470,480,"opening auction","ext"],[480,cl,"continuous trading","reg"],[cl,cl+5,"closing auction","ext"]]},
+    xetra:{name:"Frankfurt (Xetra)", short:"Xetra", zone:"Europe/Berlin", tv:"Europe/Berlin", tvName:"Frankfurt", cal:deCal, full:1050,
+      phases:cl => [[480,540,"extended retail hours only (thin)","ext"],[540,cl,"continuous trading","reg"],[cl,cl+5,"closing auction","ext"],
+        [cl+5,1320,"extended retail hours only (thin)","ext"]]},
+    hkex:{name:"Hong Kong (HKEX)", short:"HKEX", zone:"Asia/Hong_Kong", tv:"Asia/Hong_Kong", tvName:"Hong Kong", cal:hkCal, full:960,
+      phases:cl => cl === 720
+        ? [[540,570,"pre-opening auction","ext"],[570,720,"morning session","reg"],[720,730,"closing auction","ext"]]
+        : [[540,570,"pre-opening auction","ext"],[570,720,"morning session","reg"],[720,780,"lunch break","closed"],
+           [780,960,"afternoon session","reg"],[960,970,"closing auction","ext"]]},
+    tse:{name:"Tokyo (TSE)", short:"TSE", zone:"Asia/Tokyo", tv:"Asia/Tokyo", tvName:"Tokyo", cal:jpCal, full:930,
+      phases:() => [[540,690,"morning session","reg"],[690,750,"lunch break","closed"],[750,925,"afternoon session","reg"],[925,930,"closing auction","ext"]]},
+    asx:{name:"Sydney (ASX)", short:"ASX", zone:"Australia/Sydney", tv:"Australia/Sydney", tvName:"Sydney", cal:auCal, full:960,
+      phases:cl => [[420,600,"pre-open (orders only, no trades)","ext"],[600,cl,"normal trading","reg"],[cl,cl+12,"closing auction","ext"]]},
+    tsx:{name:"Toronto (TSX)", short:"TSX", zone:"America/Toronto", tv:"America/Toronto", tvName:"Toronto", cal:caCal, full:960,
+      phases:cl => [[420,570,"pre-open (orders only, no trades)","ext"],[570,cl,"regular session","reg"]].concat(cl === 960 ? [[975,1020,"post-market crossing","ext"]] : [])}
+  };
+  let market = "us";
+  const calCache = {};
+  const calFor = (fn, y) => calCache[fn.name + y] || (calCache[fn.name + y] = fn(y));
+  const shortDate = t => `${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][dow(...t)]}, ${MONTHS[t[1]-1]} ${t[2]}`;
+  const span = (a, b) => `${fmtHM(a)}–${fmtHM(b)}`;
+
+  // Nasdaq, NYSE Arca and Cboe EDGX start 23-hour trading at 9 PM ET on Sunday, Dec 6, 2026
+  const NIGHT_START = Date.UTC(2026, 11, 7, 2, 0, 0);
+  function usSession(ms){
+    const p = partsIn(ms, "America/New_York"), mins = p.h*60 + p.mi, key = ymd(p.y,p.mo,p.d), c = calFor(usCal, p.y);
+    const tradingDay = t => !isWknd(...t) && !calFor(usCal, t[0]).closed.has(ymd(...t));
+    if (ms >= NIGHT_START && (mins >= 1260 || mins < 240)) {
+      const td = mins >= 1260 ? addDays(p.y,p.mo,p.d,1) : [p.y,p.mo,p.d];
+      if (tradingDay(td)) return [[`Night session (${span(1260,240)} ET)`,"ext"], [`Counts toward the ${shortDate(td)} trade date`,""]];
+    }
+    if (isWknd(p.y,p.mo,p.d)) return [["Weekend – US market closed","closed"]];
+    if (c.closed.has(key)) return [[`US market closed – ${c.closed.get(key)}`,"closed"]];
+    const half = c.half.get(key), close = half ? 780 : 960, lateEnd = half ? 1020 : 1200;
+    const out = [];
+    if (mins >= 240 && mins < 570) out.push([`Pre-market (${span(240,570)} ET)`,"ext"]);
+    else if (mins >= 570 && mins < close) out.push([`Regular session (${span(570,close)} ET)`,"reg"]);
+    else if (mins >= close && mins < lateEnd) out.push([`After-hours (${span(close,lateEnd)} ET)`,"ext"]);
+    else if (ms < NIGHT_START) out.push(["Overnight – outside extended hours","closed"]);
+    else if (mins >= 1200 && mins < 1260) out.push([`Daily trading pause (${span(1200,1260)} ET)`,"closed"]);
+    else if (mins >= lateEnd && mins < 1260) out.push(["Closed for the rest of the day (early close)","closed"]);
+    else out.push(["Closed – no night session (next day isn't a trading day)","closed"]);
+    if (half) out.push([`Early close day: regular session ends ${fmtHM(780)} ET (${half.name})`,"ext"]);
+    return out;
+  }
+  function futuresSession(ms){
+    const p = partsIn(ms, "America/New_York"), mins = p.h*60 + p.mi, key = ymd(p.y,p.mo,p.d), c = calFor(usCal, p.y);
+    if ((p.wd === "Fri" && mins >= 1020) || p.wd === "Sat" || (p.wd === "Sun" && mins < 1080))
+      return [[`Weekend – CME Globex closed (reopens Sun ${fmtHM(1080)} ET)`,"closed"]];
+    const out = [];
+    const hol = c.closed.get(key);
+    if (hol && /Christmas|New Year/.test(hol) && mins < 1080) return [[`CME Globex closed – ${hol} (reopens ${fmtHM(1080)} ET)`,"closed"]];
+    if (mins >= 1020 && mins < 1080) out.push([`Daily maintenance break (${span(1020,1080)} ET)`,"closed"]);
+    else if (mins >= 570 && mins < 960 && !hol) out.push([`Globex, during US cash hours / RTH (${span(570,960)} ET)`,"reg"]);
+    else out.push(["Globex overnight / extended hours (ETH)","ext"]);
+    if (mins >= 1080) out.push([`Counts toward the ${shortDate(addDays(p.y,p.mo,p.d,1))} trade date`,""]);
+    if (hol) out.push([`US holiday (${hol}): CME runs holiday hours and usually halts early. Check CME's holiday calendar.`,"ext"]);
+    const half = c.half.get(key);
+    if (half) out.push([`US early close day (${half.name}): CME closes early too`,"ext"]);
+    return out;
+  }
+  function forexSession(ms){
+    const p = partsIn(ms, "America/New_York"), mins = p.h*60 + p.mi;
+    if ((p.wd === "Fri" && mins >= 1020) || p.wd === "Sat" || (p.wd === "Sun" && mins < 1020))
+      return [[`Weekend – forex closed (opens Sun ${fmtHM(1020)} ET)`,"closed"]];
+    const open = [["Sydney","Australia/Sydney",420,960],["Tokyo","Asia/Tokyo",540,1080],["London","Europe/London",480,1020],["New York","America/New_York",480,1020]]
+      .filter(([, z, a, b]) => { const q = partsIn(ms, z), m = q.h*60 + q.mi; return m >= a && m < b; }).map(x => x[0]);
+    const out = [];
+    if (!open.length) out.push(["Forex open, between the main sessions","ext"]);
+    else out.push([`${open.join(" + ")} session${open.length > 1 ? "s" : ""} open`, open.includes("London") || open.includes("New York") ? "reg" : "ext"]);
+    if (open.includes("London") && open.includes("New York")) out.push(["London / New York overlap (usually the busiest hours)","reg"]);
+    if ((p.mo === 12 && p.d === 25) || (p.mo === 1 && p.d === 1)) out.push(["Holiday: most brokers are closed or very thin","closed"]);
+    return out;
+  }
+  function cryptoSession(ms){
+    const p = partsIn(ms, "UTC");
+    return [["Crypto trades 24/7","reg"]].concat(p.wd === "Sat" || p.wd === "Sun" ? [["Weekend (UTC): volume is usually thinner","ext"]] : []);
+  }
+  function exchangeSession(m, ms){
+    const p = partsIn(ms, m.zone), mins = p.h*60 + p.mi, key = ymd(p.y,p.mo,p.d), c = calFor(m.cal, p.y), ab = zoneAbbr(ms, m.zone);
+    const extra = c.unknown ? [[`${m.short} holiday list for ${p.y} isn't built in yet`,"ext"]] : [];
+    if (isWknd(p.y,p.mo,p.d)) return [[`Weekend – ${m.short} closed`,"closed"]].concat(extra);
+    if (c.closed.has(key)) return [[`${m.short} closed – ${c.closed.get(key)}`,"closed"]];
+    const half = c.half.get(key);
+    const ph = m.phases(half ? half.close : m.full).find(x => mins >= x[0] && mins < x[1]);
+    const out = [ph ? [`${m.short} ${ph[2]} (${span(ph[0],ph[1])} ${ab})`, ph[3]] : [`${m.short} closed – outside trading hours`,"closed"]];
+    if (half) out.push([`Half day: closes ${fmtHM(half.close)} ${ab} (${half.name})`,"ext"]);
+    if (c.note.has(key)) out.push([c.note.get(key),"ext"]);
+    return out.concat(extra);
+  }
+  function sessionFor(ms){
+    if (market === "us") return usSession(ms);
+    if (market === "futures") return futuresSession(ms);
+    if (market === "forex") return forexSession(ms);
+    if (market === "crypto") return cryptoSession(ms);
+    return exchangeSession(MARKETS[market], ms);
+  }
 
   // ---- state ----
   const fromSel = $("fromZone"), toSel = $("toZone"), dateIn = $("date"), timeIn = $("time");
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem("ttc-prefs") || "{}"); } catch(e) {}
+  if (MARKETS[prefs.market]) market = prefs.market;
+  h24 = !!prefs.h24;
   fillSelect(fromSel, prefs.defFrom || prefs.from || "America/Los_Angeles");
   fillSelect(toSel, prefs.defTo || prefs.to || myZoneDetected);
   const savePrefs = () => { try { localStorage.setItem("ttc-prefs", JSON.stringify(prefs)); } catch(e) {} };
@@ -419,16 +731,6 @@
   }
   const hasSeconds = () => timeIn.value.split(":").length > 2 && !timeIn.value.endsWith(":00");
 
-  function sessionFor(ms){
-    const p = partsIn(ms, "America/New_York");
-    const mins = p.h*60 + p.mi;
-    if (p.wd === "Sat" || p.wd === "Sun") return ["Weekend – US market closed","closed"];
-    if (mins >= 4*60 && mins < 9*60+30) return ["Pre-market (4:00–9:30 AM ET)","ext"];
-    if (mins >= 9*60+30 && mins < 16*60) return ["Regular session (9:30 AM–4:00 PM ET)","reg"];
-    if (mins >= 16*60 && mins < 20*60) return ["After-hours (4:00–8:00 PM ET)","ext"];
-    return ["Overnight – outside extended hours","closed"];
-  }
-
   let current = null;
   function render(){
     prefs.from = fromSel.value; prefs.to = toSel.value; savePrefs();
@@ -445,11 +747,13 @@
       `You are ${Math.abs(diffH)} hr ${diffH > 0 ? "ahead of" : "behind"} them`;
     const srcDay = Date.UTC(src.y,src.mo-1,src.d), dstDay = Date.UTC(dst.y,dst.mo-1,dst.d);
     const dayShift = dstDay > srcDay ? "Next day for you" : dstDay < srcDay ? "Previous day for you" : null;
-    const [sess, cls] = sessionFor(ms);
-    $("pills").innerHTML = "";
-    [[diffTxt,""], ...(dayShift ? [[dayShift,"ext"]] : []), [sess, cls]].forEach(([t,c]) => {
-      const s = document.createElement("span"); s.className = "pill " + c; s.textContent = t; $("pills").append(s);
-    });
+    const sess = sessionFor(ms);
+    const pills = (box, list) => {
+      $(box).innerHTML = "";
+      list.forEach(([t,c]) => { const s = document.createElement("span"); s.className = "pill " + c; s.textContent = t; $(box).append(s); });
+    };
+    pills("pills", [[diffTxt,""], ...(dayShift ? [[dayShift,"ext"]] : [])]);
+    pills("mpills", sess);
 
     // Always 8 cards: contact, you, then the 6 chosen zones in the same order as the editor.
     const cards = [[fromSel.value, "theirs", " (contact)"], [toSel.value, "mine", " (you)"], ...others.map(z => [z, "", ""])];
@@ -469,7 +773,7 @@
     current = {
       theirs: `${fmtTime(src, sec)} ${zoneAbbr(ms, fromSel.value)}, ${fmtDate(src)}`,
       mine: `${fmtTime(dst, sec)} ${zoneAbbr(ms, toSel.value)}, ${fmtDate(dst)}`,
-      session: sess
+      session: `${MARKETS[market].name}: ${sess.map(s => s[0]).join(" · ")}`
     };
   }
 
@@ -598,6 +902,34 @@
     render();
   };
   $("copyBtn").onclick = () => current && copy(`Their time: ${current.theirs}\nMy time: ${current.mine}\n${current.session}`);
+
+  // ---- market picker ----
+  const marketSel = $("market");
+  [["Americas",["us","futures","tsx"]],["Europe",["lse","xetra"]],["Asia-Pacific",["hkex","tse","asx"]],["Around the clock",["forex","crypto"]]]
+    .forEach(([g, ids]) => {
+      const og = document.createElement("optgroup"); og.label = g;
+      ids.forEach(id => og.append(new Option(MARKETS[id].name, id)));
+      marketSel.append(og);
+    });
+  marketSel.value = market;
+  marketSel.addEventListener("change", () => {
+    market = marketSel.value; prefs.market = market; savePrefs();
+    // the TradingView "Exchange time" choice follows the market
+    document.querySelectorAll('option[value="tv:exchange"]').forEach(o => o.textContent = labelFor("tv:exchange"));
+    renderDefaults(); renderStudents(); render();
+  });
+
+  // ---- 12/24-hour clock ----
+  function renderClockSeg(){
+    document.querySelectorAll("#clockSeg button").forEach(b => {
+      const on = (b.dataset.h === "24") === h24;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+    });
+  }
+  document.querySelectorAll("#clockSeg button").forEach(b => b.onclick = () => {
+    h24 = b.dataset.h === "24"; prefs.h24 = h24; savePrefs(); renderClockSeg(); render();
+  });
+  renderClockSeg();
 
   $("defFrom").onclick = () => { prefs.defFrom = fromSel.value; savePrefs(); renderDefaults(); toast("Contact default saved"); };
   $("defTo").onclick = () => { prefs.defTo = toSel.value; savePrefs(); renderDefaults(); toast("Your default saved"); };
