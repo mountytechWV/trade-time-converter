@@ -124,8 +124,8 @@
   <div class="card">
     <span class="label">Student</span>
     <div class="srow">
-      <select id="student"><option value="">Choose student…</option></select>
-      <button id="manageBtn" aria-expanded="false">Manage students ▾</button>
+      <select id="student"><option value="">Choose contact…</option></select>
+      <button id="manageBtn" aria-expanded="false">Manage contacts ▾</button>
     </div>
     <div class="manage" id="manage" hidden>
       <span class="label">Add a student</span>
@@ -461,7 +461,7 @@
   $("manageBtn").onclick = () => {
     const open = $("manage").hidden;
     $("manage").hidden = !open;
-    $("manageBtn").textContent = open ? "Close ▴" : "Manage students ▾";
+    $("manageBtn").textContent = open ? "Close ▴" : "Manage contacts ▾";
     $("manageBtn").setAttribute("aria-expanded", open);
     if (open) $("newName").focus();
   };
