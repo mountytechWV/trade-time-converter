@@ -52,6 +52,8 @@ You can use it right in your browser, or install it so it gets its own icon on y
 
 **Defaults:** use **Set as default** / **Set as my default** to choose which time zones the app opens with.
 
+**Other zones:** click **Edit zones** under "Same moment in other zones" to change any card's time zone, then **Set as default** to keep your picks (or **Reset** for the standard list).
+
 ## Your data
 
 Your saved contacts and default time zones are stored only on your own device. Nothing is sent anywhere. To copy your contact list to another device, use **Manage contacts → Copy contact list**, then **Import contact list** on the other device.
