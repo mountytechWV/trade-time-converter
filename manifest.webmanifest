@@ -1,7 +1,7 @@
 {
   "name": "Trade Time Converter",
   "short_name": "Trade Time",
-  "description": "Convert a student's trade screenshot time into your own time zone.",
+  "description": "Convert a contact's trade screenshot time into your own time zone.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

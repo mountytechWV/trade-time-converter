@@ -1,6 +1,6 @@
 # Trade Time Converter
 
-Convert the time on a student's trade screenshot into your own time zone. It handles daylight saving time automatically, shows which market session the trade fell in (pre-market, regular, after-hours), and lets you save students with their time zones so you can pick a student and go.
+Convert the time on a contact's trade screenshot into your own time zone. It handles daylight saving time automatically, shows which market session the trade fell in (pre-market, regular, after-hours), and lets you save contacts with their time zones so you can pick a contact and go.
 
 ## 👉 Open the app
 
@@ -44,17 +44,17 @@ You can use it right in your browser, or install it so it gets its own icon on y
 
 ## Using it
 
-1. Pick a saved student (or choose their time zone).
+1. Pick a saved contact (or choose their time zone).
 2. Enter the date and time shown on their screenshot.
 3. The big time is when that trade happened in **your** time zone.
 
-**Saving students:** click **Manage students**, type a name, pick their time zone, and click **Add**.
+**Saving contacts:** click **Manage contacts**, type a name, pick their time zone, and click **Add**.
 
 **Defaults:** use **Set as default** / **Set as my default** to choose which time zones the app opens with.
 
 ## Your data
 
-Your saved students and default time zones are stored only on your own device. Nothing is sent anywhere. To copy your student list to another device, use **Manage students → Copy student list**, then **Import student list** on the other device.
+Your saved contacts and default time zones are stored only on your own device. Nothing is sent anywhere. To copy your contact list to another device, use **Manage contacts → Copy contact list**, then **Import contact list** on the other device.
 
 ## Updates
 

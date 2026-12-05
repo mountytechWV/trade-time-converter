@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trade Time Converter</title>
 <meta name="theme-color" content="#8f9c80">
-<meta name="description" content="Convert a student's trade screenshot time into your own time zone.">
+<meta name="description" content="Convert a contact's trade screenshot time into your own time zone.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -119,37 +119,37 @@
 <body>
 <div class="wrap">
   <h1>Trade Time Converter</h1>
-  <p class="sub">Enter the time shown on your student's screenshot, pick their time zone, and see when that trade happened for you.</p>
+  <p class="sub">Enter the time shown on your contact's screenshot, pick their time zone, and see when that trade happened for you.</p>
 
   <div class="card">
-    <span class="label">Student</span>
+    <span class="label">Contact</span>
     <div class="srow">
       <select id="student"><option value="">Choose contact…</option></select>
       <button id="manageBtn" aria-expanded="false">Manage contacts ▾</button>
     </div>
     <div class="manage" id="manage" hidden>
-      <span class="label">Add a student</span>
+      <span class="label">Add a contact</span>
       <div class="addrow">
-        <input type="text" id="newName" placeholder="Student name or handle">
+        <input type="text" id="newName" placeholder="Contact name or handle">
         <select id="newZone"></select>
         <button class="primary" id="addStudent">Add</button>
       </div>
-      <button class="listtoggle" id="listToggle" aria-expanded="true"><span class="chev">▼</span><span>Saved students (<span id="scount">0</span>)</span></button>
+      <button class="listtoggle" id="listToggle" aria-expanded="true"><span class="chev">▼</span><span>Saved contacts (<span id="scount">0</span>)</span></button>
       <div class="slist" id="slist"></div>
       <div class="btns">
-        <button id="exportStudents">Copy student list</button>
-        <button id="importToggle">Import student list</button>
+        <button id="exportStudents">Copy contact list</button>
+        <button id="importToggle">Import contact list</button>
       </div>
       <div id="importBox" hidden style="margin-top:10px">
-        <textarea id="importText" placeholder="Paste a student list you copied from another device"></textarea>
+        <textarea id="importText" placeholder="Paste a contact list you copied from another device"></textarea>
         <div class="btns"><button class="primary" id="importGo">Import</button></div>
       </div>
-      <p class="hint">Your student list is saved on this device. To move it to your phone or another computer, use "Copy student list" here and "Import student list" there.</p>
+      <p class="hint">Your contact list is saved on this device. To move it to your phone or another computer, use "Copy contact list" here and "Import contact list" there.</p>
     </div>
     <div class="divider"></div>
     <div class="row">
       <div>
-        <span class="label">Student's time zone (from the screenshot)</span>
+        <span class="label">Contact's time zone (from the screenshot)</span>
         <select id="fromZone"></select>
         <div class="defrow"><button id="defFrom">Set as default</button><span id="defFromLbl"></span></div>
       </div>
@@ -200,13 +200,13 @@
         <span class="label" id="helpTitle">Help</span>
         <h3>How to use it</h3>
         <ol>
-          <li>Pick a saved student, or choose their time zone under <b>Student's time zone</b>.</li>
+          <li>Pick a saved contact, or choose their time zone under <b>Contact's time zone</b>.</li>
           <li>Enter the date and time shown on their screenshot.</li>
           <li>The big time is when that trade happened in <b>your</b> time zone, along with the market session it fell in.</li>
         </ol>
-        <div class="tip"><b>Saving students:</b> click <b>Manage students</b>, type a name, pick their time zone, and click <b>Add</b>. Picking a student only changes the student's time zone, never yours.<br><br>
+        <div class="tip"><b>Saving contacts:</b> click <b>Manage contacts</b>, type a name, pick their time zone, and click <b>Add</b>. Picking a contact only changes the contact's time zone, never yours.<br><br>
           <b>Defaults:</b> use <b>Set as default</b> and <b>Set as my default</b> to choose which time zones the app opens with.<br><br>
-          <b>Quick buttons:</b> "Their time right now" fills in the current time for the student, and ±1 hr nudges the time. <b>Swap zones</b> flips the conversion direction.</div>
+          <b>Quick buttons:</b> "Their time right now" fills in the current time for the contact, and ±1 hr nudges the time. <b>Swap zones</b> flips the conversion direction.</div>
       </section>
       <section>
         <span class="label">Install on your device</span>
@@ -251,7 +251,7 @@
         <li>The app is added to your Applications folder and Launchpad. To keep it in the Dock, right-click its Dock icon and choose <b>Options → Keep in Dock</b>.</li>
       </ol>
     </div>
-    <div class="tip">After installing, open the app from its icon. Your saved students and default time zones stay on your own device. To copy your student list to another device, use <b>Manage students → Copy student list</b>, then <b>Import student list</b> on the other device.</div>
+    <div class="tip">After installing, open the app from its icon. Your saved contacts and default time zones stay on your own device. To copy your contact list to another device, use <b>Manage contacts → Copy contact list</b>, then <b>Import contact list</b> on the other device.</div>
 
       </section>
       <div class="btns"><button class="primary" id="helpDone">Got it</button></div>
@@ -399,7 +399,7 @@
       const p = partsIn(ms, z);
       const box = document.createElement("div");
       box.className = "zbox" + (z===toSel.value ? " mine" : z===fromSel.value ? " theirs" : "");
-      const tag = z===toSel.value ? " (you)" : z===fromSel.value ? " (student)" : "";
+      const tag = z===toSel.value ? " (you)" : z===fromSel.value ? " (contact)" : "";
       box.innerHTML = `<div class="n"></div><div class="t"></div><div class="d"></div>`;
       box.querySelector(".n").textContent = (SHORT[z] || z.split("/").pop().replace(/_/g," ")) + tag;
       box.querySelector(".t").textContent = fmtTime(p, sec);
@@ -434,14 +434,14 @@
     studentSel.value = students.some(s => s.name === keep) ? keep : "";
     $("scount").textContent = students.length;
     const list = $("slist"); list.innerHTML = "";
-    if (!students.length){ list.innerHTML = '<div class="empty">No students saved yet.</div>'; return; }
+    if (!students.length){ list.innerHTML = '<div class="empty">No contacts saved yet.</div>'; return; }
     students.slice().sort((a,b) => a.name.localeCompare(b.name)).forEach(st => {
       const row = document.createElement("div"); row.className = "sitem";
       const info = document.createElement("div");
       const n = document.createElement("div"); n.textContent = st.name;
       const z = document.createElement("div"); z.className = "z"; z.textContent = labelFor(st.zone);
       info.append(n, z);
-      const del = document.createElement("button"); del.className = "x"; del.textContent = "×"; del.title = "Remove student";
+      const del = document.createElement("button"); del.className = "x"; del.textContent = "×"; del.title = "Remove contact";
       del.onclick = () => { students = students.filter(x => x.name !== st.name); saveStudents(); renderStudents(); };
       row.append(info, del); list.append(row);
     });
@@ -482,7 +482,7 @@
     else students.push({name, zone: $("newZone").value});
     saveStudents(); renderStudents();
     $("newName").value = "";
-    toast(existing ? "Student updated" : "Student added");
+    toast(existing ? "Contact updated" : "Contact added");
   }
   $("addStudent").onclick = addStudent;
   $("newName").addEventListener("keydown", e => { if (e.key === "Enter") addStudent(); });
@@ -501,8 +501,8 @@
       });
       saveStudents(); renderStudents();
       $("importText").value = ""; $("importBox").hidden = true;
-      toast(`Imported ${n} student${n===1?"":"s"}`);
-    } catch(e) { toast("That doesn't look like a student list"); }
+      toast(`Imported ${n} contact${n===1?"":"s"}`);
+    } catch(e) { toast("That doesn't look like a contact list"); }
   };
   renderStudents();
 
@@ -528,7 +528,7 @@
   };
   $("copyBtn").onclick = () => current && copy(`Their time: ${current.theirs}\nMy time: ${current.mine}\n${current.session}`);
 
-  $("defFrom").onclick = () => { prefs.defFrom = fromSel.value; savePrefs(); renderDefaults(); toast("Student default saved"); };
+  $("defFrom").onclick = () => { prefs.defFrom = fromSel.value; savePrefs(); renderDefaults(); toast("Contact default saved"); };
   $("defTo").onclick = () => { prefs.defTo = toSel.value; savePrefs(); renderDefaults(); toast("Your default saved"); };
 
   // ---- install guide ----
