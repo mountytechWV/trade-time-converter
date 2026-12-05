@@ -97,6 +97,9 @@
   .sitem .z{color:var(--muted);font-size:12px}
   textarea{width:100%;min-height:90px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px "JetBrains Mono",ui-monospace,monospace}
   .result{position:relative}
+  .live{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;font-size:11px;letter-spacing:.06em;color:var(--accent-dark);background:#dfe8d6;border:1px solid #b7caa6;vertical-align:1px}
+  .live[hidden]{display:none}
+  .btns button.on{background:#dfe8d6;border-color:#b7caa6;color:var(--accent-dark)}
   .result > .label{line-height:32px;margin-top:-7px;margin-bottom:4px;padding-right:44px}
   .helpbtn{position:absolute;top:11px;right:14px;width:32px;height:32px;padding:0;border-radius:50%;
     font-size:16px;font-weight:700;color:var(--accent-dark);background:var(--panel2);border:1px solid var(--line)}
@@ -175,7 +178,7 @@
 
   <div class="card result">
     <button class="helpbtn" id="helpBtn" aria-label="Help and install instructions" title="Help &amp; install">?</button>
-    <span class="label">That's this time in my time zone</span>
+    <span class="label">In my time zone <span class="live" id="liveTag" hidden>● Live</span></span>
     <select id="toZone" style="max-width:360px"></select>
     <div class="defrow" style="margin-bottom:14px"><button id="defTo">Set as my default</button><span id="defToLbl"></span></div>
     <div class="big" id="outTime">—</div>
@@ -206,7 +209,7 @@
         </ol>
         <div class="tip"><b>Saving contacts:</b> click <b>Manage contacts</b>, type a name, pick their time zone, and click <b>Add</b>. Picking a contact only changes the contact's time zone, never yours.<br><br>
           <b>Defaults:</b> use <b>Set as default</b> and <b>Set as my default</b> to choose which time zones the app opens with.<br><br>
-          <b>Quick buttons:</b> "Their time right now" fills in the current time for the contact, and ±1 hr nudges the time. <b>Swap zones</b> flips the conversion direction.</div>
+          <b>Quick buttons:</b> "Their time right now" turns on the live clock, which keeps ticking until you type a time or use another quick button. ±1 hr nudges the time. <b>Swap zones</b> flips the conversion direction.</div>
       </section>
       <section>
         <span class="label">Install on your device</span>
@@ -509,8 +512,19 @@
   // ---- events ----
   [fromSel, toSel, dateIn, timeIn].forEach(el => el.addEventListener("input", render));
   fromSel.addEventListener("change", render); toSel.addEventListener("change", render);
-  $("nowBtn").onclick = () => { setInputsFromInstant(Date.now()); render(); };
+  // Live clock: follows the current time until you enter a time yourself.
+  let live = true;
+  function setLive(on){
+    live = on;
+    $("liveTag").hidden = !on;
+    $("nowBtn").classList.toggle("on", on);
+    if (on) { setInputsFromInstant(Date.now()); render(); }
+  }
+  setInterval(() => { if (live) { setInputsFromInstant(Date.now()); render(); } }, 1000);
+  [dateIn, timeIn].forEach(el => { el.addEventListener("focus", () => setLive(false)); el.addEventListener("input", () => setLive(false)); });
+  $("nowBtn").onclick = () => setLive(true);
   const setDay = offsetDays => {
+    setLive(false);
     const p = partsIn(Date.now() + offsetDays*86400000, fromSel.value);
     dateIn.value = `${p.y}-${pad(p.mo)}-${pad(p.d)}`; if (!timeIn.value) timeIn.value = "09:30:00"; render();
   };
@@ -518,6 +532,7 @@
   $("yestBtn").onclick = () => setDay(-1);
   document.querySelectorAll("[data-shift]").forEach(b => b.onclick = () => {
     const ms = readInstant(); if (ms==null) return;
+    setLive(false);
     setInputsFromInstant(ms + (+b.dataset.shift)*3600000); render();
   });
   $("swapBtn").onclick = () => {
@@ -548,8 +563,8 @@
   $("help").addEventListener("click", e => { if (e.target === $("help")) closeHelp(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("help").hidden) closeHelp(); });
 
-  setInputsFromInstant(Date.now());
-  render(); renderDefaults();
+  setLive(true);
+  renderDefaults();
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   }
