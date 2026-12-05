@@ -68,8 +68,10 @@
   .ohead .label{margin-bottom:0}
   .ohead button{padding:5px 10px;font-size:13px}
   #zoneEditor{margin-bottom:12px}
-  .zgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+  .zgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
   .zgrid select{font-size:14px;min-height:40px;padding:8px 10px}
+  .zlock{display:flex;align-items:center;gap:6px;min-height:40px;padding:8px 10px;border:1px dashed var(--line);border-radius:9px;font-size:14px;color:var(--muted);overflow:hidden;white-space:nowrap}
+  .zlock span:last-child{overflow:hidden;text-overflow:ellipsis}
   .zbox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
   .zbox .n{font-size:12px;color:var(--muted)}
   .zbox .t{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:700;font-size:17px}
@@ -203,6 +205,7 @@
     </div>
     <div class="manage" id="zoneEditor" hidden>
       <span class="label">Pick the time zone for each card</span>
+      <p class="hint" style="margin:0 0 8px">The first two cards always follow the contact's time zone and yours.</p>
       <div class="zgrid" id="zoneSlots"></div>
       <div class="defrow"><button id="defOthers">Set as default</button><button id="resetOthers">Reset</button><span id="defOthersLbl"></span></div>
     </div>
@@ -223,7 +226,7 @@
         </ol>
         <div class="tip"><b>Saving contacts:</b> click <b>Manage contacts</b>, type a name, pick their time zone, and click <b>Add</b>. Picking a contact only changes the contact's time zone, never yours.<br><br>
           <b>Defaults:</b> use <b>Set as default</b> and <b>Set as my default</b> to choose which time zones the app opens with.<br><br>
-          <b>Other zones:</b> click <b>Edit zones</b> under "Same moment in other zones" to change any card's time zone. Click <b>Set as default</b> there to keep your picks, or <b>Reset</b> to go back to the standard list.<br><br>
+          <b>Other zones:</b> click <b>Edit zones</b> under "Same moment in other zones" to change the time zones of the last six cards (the first two always follow the contact and you). Click <b>Set as default</b> there to keep your picks, or <b>Reset</b> to go back to the standard list.<br><br>
           <b>Quick buttons:</b> "Their time right now" turns on the live clock, which keeps ticking until you type a time or use another quick button. ±1 hr nudges the time. <b>Swap zones</b> flips the conversion direction.</div>
       </section>
       <section>
@@ -299,7 +302,8 @@
     ["Asia/Tokyo","Japan (JST)"],
     ["Australia/Sydney","Sydney (AU)"]
   ];
-  const DEFAULT_OTHERS = ["America/New_York","America/Chicago","America/Denver","America/Los_Angeles","UTC","Europe/London","Asia/Hong_Kong","Asia/Tokyo"];
+  // Cards 1 and 2 are always the contact's zone and yours; these are the 6 cards after them.
+  const DEFAULT_OTHERS = ["America/Chicago","America/Denver","UTC","Europe/London","Asia/Hong_Kong","Asia/Tokyo"];
   const SHORT = {"America/New_York":"Eastern","America/Chicago":"Central","America/Denver":"Mountain",
     "America/Los_Angeles":"Pacific","UTC":"UTC","Europe/London":"London","America/Phoenix":"Arizona",
     "Asia/Hong_Kong":"Hong Kong","Asia/Tokyo":"Tokyo"};
@@ -376,8 +380,18 @@
       ? (validOthers(prefs.defOthers) ? "These are your default zones" : "Standard zones")
       : "Not saved as your default yet";
   }
+  function renderLocks(){
+    if ($("lockFrom")) $("lockFrom").lastChild.textContent = "Contact: " + labelFor(fromSel.value);
+    if ($("lockTo")) $("lockTo").lastChild.textContent = "You: " + labelFor(toSel.value);
+  }
   function buildZoneSlots(){
     const box = $("zoneSlots"); box.innerHTML = "";
+    [["lockFrom","Contact"],["lockTo","You"]].forEach(([id, who]) => {
+      const d = document.createElement("div"); d.className = "zlock"; d.id = id;
+      d.title = who === "Contact" ? "Always the contact's time zone (change it above)" : "Always your time zone (change it above)";
+      d.innerHTML = `<span>🔒</span><span></span>`; box.append(d);
+    });
+    renderLocks();
     others.forEach((z, i) => {
       const sel = document.createElement("select");
       sel.setAttribute("aria-label", `Card ${i+1} time zone`);
@@ -437,13 +451,14 @@
       const s = document.createElement("span"); s.className = "pill " + c; s.textContent = t; $("pills").append(s);
     });
 
-    const zones = [...new Set([fromSel.value, toSel.value, ...others])];
+    // Always 8 cards: contact, you, then the 6 chosen zones in the same order as the editor.
+    const cards = [[fromSel.value, "theirs", " (contact)"], [toSel.value, "mine", " (you)"], ...others.map(z => [z, "", ""])];
     $("others").innerHTML = "";
-    zones.forEach(z => {
+    renderLocks();
+    cards.forEach(([z, cls, tag]) => {
       const p = partsIn(ms, z);
       const box = document.createElement("div");
-      box.className = "zbox" + (z===toSel.value ? " mine" : z===fromSel.value ? " theirs" : "");
-      const tag = z===toSel.value ? " (you)" : z===fromSel.value ? " (contact)" : "";
+      box.className = "zbox" + (cls ? " " + cls : "");
       box.innerHTML = `<div class="n"></div><div class="t"></div><div class="d"></div>`;
       box.querySelector(".n").textContent = (SHORT[z] || z.split("/").pop().replace(/_/g," ")) + tag;
       box.querySelector(".t").textContent = fmtTime(p, sec);

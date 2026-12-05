@@ -52,7 +52,7 @@ You can use it right in your browser, or install it so it gets its own icon on y
 
 **Defaults:** use **Set as default** / **Set as my default** to choose which time zones the app opens with.
 
-**Other zones:** click **Edit zones** under "Same moment in other zones" to change any card's time zone, then **Set as default** to keep your picks (or **Reset** for the standard list).
+**Other zones:** click **Edit zones** under "Same moment in other zones" to change the last six cards (the first two always follow the contact and you), then **Set as default** to keep your picks (or **Reset** for the standard list).
 
 ## Your data
 
